@@ -329,6 +329,9 @@ defmodule Saxy.Parser.Builder do
 
           <<codepoint::utf8>> <> rest ->
             prolog_misc_comment(rest, more?, original, pos, state, prolog, len + Utils.compute_char_len(codepoint))
+
+          _ ->
+            Utils.parse_error(original, pos + len, state, {:token, :comment})
         end
       end
 
@@ -386,6 +389,9 @@ defmodule Saxy.Parser.Builder do
 
           <<codepoint::utf8>> <> rest ->
             prolog_pi_content(rest, more?, original, pos, state, prolog, len + Utils.compute_char_len(codepoint))
+
+          _ ->
+            Utils.parse_error(original, pos + len, state, {:token, :processing_instruction})
         end
       end
 
@@ -524,6 +530,9 @@ defmodule Saxy.Parser.Builder do
 
           <<codepoint::utf8>> <> rest ->
             dtd_pi_content(rest, more?, original, pos, state, len + Utils.compute_char_len(codepoint))
+
+          _ ->
+            Utils.parse_error(original, pos + len, state, {:token, :processing_instruction})
         end
       end
 
