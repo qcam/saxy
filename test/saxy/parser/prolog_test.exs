@@ -251,6 +251,26 @@ defmodule Saxy.Parser.PrologTest do
     end
   end
 
+  describe "documents ending before the root element" do
+    test "returns an error inside a comment" do
+      for data <- [~s(<?xml version="1.0"?><!-- a comment), "<!DOCTYPE note><!-- a comment"] do
+        assert_unexpected_end(data, :comment)
+      end
+    end
+
+    test "returns an error inside a processing instruction" do
+      for data <- ["<?pi", ~s(<?pi href="style.css"), "<!DOCTYPE note><?pi", "<!DOCTYPE note><?pi foo ?"] do
+        assert_unexpected_end(data, :processing_instruction)
+      end
+    end
+
+    test "returns an error on invalid UTF-8" do
+      for data <- ["<!-- \xFF -->", "<?pi \xFF ?>", "<!DOCTYPE note><?pi \xFF ?>"] do
+        assert {:error, %Saxy.ParseError{}} = Saxy.parse_string(data, ControlHandler, {:start_element, {:ok, :foo}})
+      end
+    end
+  end
+
   property "prolog parsing" do
     check all {prolog, data} <- prolog() do
       assert {:ok, result} = parse_prolog(data)
@@ -320,6 +340,18 @@ defmodule Saxy.Parser.PrologTest do
 
   defp parse_prolog(data) do
     parse(data, PrologHandler, nil)
+  end
+
+  defp assert_unexpected_end(data, token) do
+    chunks = for <<byte <- data>>, do: <<byte>>
+    state = {:start_element, {:ok, :foo}}
+
+    assert {:error, binary_error} = Saxy.parse_string(data, ControlHandler, state)
+    assert {:error, stream_error} = Saxy.parse_stream(chunks, ControlHandler, state)
+
+    for error <- [binary_error, stream_error] do
+      assert Exception.message(error) == "unexpected end of input, expected token: #{inspect(token)}"
+    end
   end
 
   defp assert_parse_dtd(data) do
