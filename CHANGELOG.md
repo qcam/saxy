@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.7.1 - 2026-12-12
+
+* Speed up the stream parser's loops (#147).
+* Speed up escaping in the encoder (#146).
+* Copy text and attribute values once (#145).
+
 ## v1.7.0 - 2026-10-30
 
 * Security: the encoder now rejects input that could inject XML structure.
