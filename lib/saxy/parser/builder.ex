@@ -856,7 +856,7 @@ defmodule Saxy.Parser.Builder do
                 element_content_reference(rest, more?, original, pos + 1, state, <<>>)
 
               ?\r ->
-                chardata_newline(rest, more?, original, pos + 1, state, "\n")
+                chardata_newline(rest, more?, original, pos + 1, state, "")
 
               whitespace when is_whitespace(whitespace) ->
                 chardata_whitespace(rest, more?, original, pos, state, 1)
@@ -935,7 +935,7 @@ defmodule Saxy.Parser.Builder do
             halt!(element_cdata(token, more?, original, pos, state, acc, len))
 
           "\r" <> rest ->
-            acc = [acc, binary_part(original, pos, len), ?\n]
+            acc = [acc | binary_part(original, pos, len)]
             element_cdata_newline(rest, more?, original, pos + len + 1, state, acc)
 
           char <> rest when is_ascii(char) ->
@@ -957,26 +957,29 @@ defmodule Saxy.Parser.Builder do
       defp element_cdata_newline(<<buffer::bits>>, more?, original, pos, state, acc) do
         lookahead buffer, @streaming do
           "\n" <> rest ->
-            element_cdata(rest, more?, original, pos + 1, state, acc, 0)
+            element_cdata(rest, more?, original, pos, state, acc, 1)
 
           _ in [""] when more? ->
             halt!(element_cdata_newline("", more?, original, pos, state, acc))
 
           _ ->
-            element_cdata(buffer, more?, original, pos, state, acc, 0)
+            element_cdata(buffer, more?, original, pos, state, [acc, ?\n], 0)
         end
       end
 
       defp chardata_newline(<<buffer::bits>>, more?, original, pos, state, acc) do
         lookahead buffer, @streaming do
           "\n" <> rest ->
-            chardata(rest, more?, original, pos + 1, state, acc, 0)
+            case acc do
+              "" -> chardata_whitespace(rest, more?, original, pos, state, 1)
+              _ -> chardata(rest, more?, original, pos, state, acc, 1)
+            end
 
           _ in [""] when more? ->
             halt!(chardata_newline("", more?, original, pos, state, acc))
 
           _ ->
-            chardata(buffer, more?, original, pos, state, acc, 0)
+            chardata(buffer, more?, original, pos, state, [acc, ?\n], 0)
         end
       end
 
@@ -985,7 +988,7 @@ defmodule Saxy.Parser.Builder do
           char <> rest when is_ascii(char) ->
             case char do
               ?\r ->
-                chardata_newline(rest, more?, original, pos + len + 1, state, [binary_part(original, pos, len), ?\n])
+                chardata_newline(rest, more?, original, pos + len + 1, state, binary_part(original, pos, len))
 
               whitespace when is_whitespace(whitespace) ->
                 chardata_whitespace(rest, more?, original, pos, state, len + 1)
@@ -1038,7 +1041,7 @@ defmodule Saxy.Parser.Builder do
                 element_content_reference(rest, more?, original, pos + len + 1, state, [acc | chars])
 
               ?\r ->
-                acc = [acc, binary_part(original, pos, len), ?\n]
+                acc = [acc | binary_part(original, pos, len)]
                 chardata_newline(rest, more?, original, pos + len + 1, state, acc)
 
               _ ->
