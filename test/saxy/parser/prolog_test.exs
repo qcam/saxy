@@ -55,6 +55,29 @@ defmodule Saxy.Parser.PrologTest do
 
       assert parse_prolog(data) == {:ok, []}
     end
+
+    test "with a leading UTF-8 byte order mark" do
+      data = "\uFEFF" <> ~s(<?xml version="1.0" encoding="utf-8"?><foo></foo>)
+
+      assert {:ok, prolog} = parse_prolog(data)
+
+      assert prolog[:version] == "1.0"
+      assert prolog[:encoding] == "utf-8"
+    end
+
+    test "with a leading UTF-8 byte order mark split across stream chunks" do
+      data = "\uFEFF" <> ~s(<?xml version="1.0"?><foo></foo>)
+
+      for split <- 1..3 do
+        <<first::binary-size(split), rest::binary>> = data
+
+        assert {:ok, prolog} = Saxy.parse_stream([first, rest], PrologHandler, nil)
+        assert prolog[:version] == "1.0"
+      end
+
+      assert {:ok, prolog} = Saxy.parse_stream(for(<<byte <- data>>, do: <<byte>>), PrologHandler, nil)
+      assert prolog[:version] == "1.0"
+    end
   end
 
   describe "malformed XML prolog" do
