@@ -22,7 +22,21 @@ defmodule Saxy.Parser.Builder do
   defmacro __before_compile__(_env) do
     quote location: :keep do
       def parse_prolog(<<buffer::bits>>, more?, original, pos, state) do
-        prolog(buffer, more?, original, pos, state)
+        bom(buffer, more?, original, pos, state)
+      end
+
+      # A UTF-8 byte order mark may start a document, it is not part of its content.
+      defp bom(<<buffer::bits>>, more?, original, pos, state) do
+        lookahead(buffer, @streaming) do
+          "\uFEFF" <> rest ->
+            prolog(rest, more?, original, pos + 3, state)
+
+          token in unquote([<<0xEF>>, <<0xEF, 0xBB>>, ""]) when more? ->
+            halt!(bom(token, more?, original, pos, state))
+
+          _ ->
+            prolog(buffer, more?, original, pos, state)
+        end
       end
 
       defp prolog(<<buffer::bits>>, more?, original, pos, state) do

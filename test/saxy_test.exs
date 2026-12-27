@@ -90,6 +90,19 @@ defmodule SaxyTest do
            ]
   end
 
+  test "skips a leading UTF-8 byte order mark" do
+    for data <- ["\uFEFF<foo>bar</foo>", "\uFEFF" <> ~s(<?xml version="1.0"?><foo>bar</foo>)] do
+      assert {:ok, [{:end_document, {}}, {:end_element, "foo"}, {:characters, "bar"} | _]} = parse(data, StackHandler, [])
+
+      chunks = for <<byte <- data>>, do: <<byte>>
+      assert Saxy.parse_stream(chunks, StackHandler, []) == Saxy.parse_string(data, StackHandler, [])
+    end
+
+    for data <- ["\uFEFF\uFEFF<foo></foo>", " \uFEFF<foo></foo>", "<foo></foo>\uFEFF"] do
+      assert {:error, %Saxy.ParseError{}} = Saxy.parse_string(data, StackHandler, [])
+    end
+  end
+
   test "handles trailing Unicode codepoints during streaming" do
     data = "<foo>𠜎𠜱𠝹𠱓</foo>"
     stream = for byte <- :binary.bin_to_list(data), do: <<byte>>
